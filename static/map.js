@@ -418,6 +418,14 @@ function initMapSearch() {
   });
 }
 
+// Solid airliner silhouette, nose up (rotated by the bearing), filled with the
+// marker's colour and outlined in black so it reads over any map background.
+const AC_SVG =
+  '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">' +
+  '<path d="M12 1.5c.9 0 1.3 1.1 1.3 2.1V9l8.7 5v2.2l-8.7-2.6V19l2.7 2v1.6l-4-1-4 1V21l2.7-2v-5.4L2 16.2V14l8.7-5V3.6c0-1 .4-2.1 1.3-2.1z"' +
+  ' fill="currentColor" stroke="rgba(0,0,0,0.8)" stroke-width="1.1" stroke-linejoin="round" paint-order="stroke"/>' +
+  '</svg>';
+
 function makePlaneIcon(ac, selected) {
   const labelText = ac.flight || ac.reg || ac.icao || ac.key || '';
   const labelHtml = labelText
@@ -437,7 +445,7 @@ function makePlaneIcon(ac, selected) {
   return L.divIcon({
     className: '',
     html: `<div class="ac-marker${dimmed}${selCls}" style="position:relative;color:${colour}">` +
-          `<span style="display:inline-block;transform:rotate(${bearing - 90}deg);font-size:22px">✈</span>` +
+          `<span class="ac-glyph" style="transform:rotate(${bearing}deg)">${AC_SVG}</span>` +
           labelHtml +
           `</div>`,
     iconSize: [36, 36],

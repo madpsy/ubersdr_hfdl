@@ -15,24 +15,24 @@
 // The dense layers need it: there are 43,000 small airfields and 23,000
 // heliports in the world.
 const AERO_LAYERS = [
-  { key: 'large',       group: 'ap',  label: 'Large',            minZoom: 0, def: true,  color: '#1f6feb', shape: 'circle', r: 6   },
-  { key: 'medium',      group: 'ap',  label: 'Medium',           minZoom: 4, def: true,  color: '#8957e5', shape: 'circle', r: 4.5 },
-  { key: 'small',       group: 'ap',  label: 'Small',            minZoom: 7, def: true,  color: '#bf3989', shape: 'circle', r: 3   },
-  { key: 'seaplane',    group: 'ap',  label: 'Seaplane',         minZoom: 7, def: true,  color: '#0598bc', shape: 'ring',   r: 4   },
-  { key: 'heliport',    group: 'ap',  label: 'Heliports',        minZoom: 9, def: false, color: '#57606a', shape: 'heli',   r: 5   },
-  { key: 'balloonport', group: 'ap',  label: 'Balloon',          minZoom: 8, def: false, color: '#bf8700', shape: 'circle', r: 3   },
-  { key: 'closed',      group: 'ap',  label: 'Closed',           minZoom: 9, def: false, color: '#8c959f', shape: 'cross',  r: 3.5 },
+  { key: 'large',       group: 'ap',  label: 'Large',            minZoom: 4, def: true,  color: '#3f4b5e', shape: 'airport', r: 5  },
+  { key: 'medium',      group: 'ap',  label: 'Medium',           minZoom: 6, def: true,  color: '#5c6878', shape: 'circle', r: 3.5 },
+  { key: 'small',       group: 'ap',  label: 'Small',            minZoom: 7, def: true,  color: '#7a6f86', shape: 'circle', r: 2.5 },
+  { key: 'seaplane',    group: 'ap',  label: 'Seaplane',         minZoom: 7, def: true,  color: '#4f7f8a', shape: 'circle', r: 3   },
+  { key: 'heliport',    group: 'ap',  label: 'Heliports',        minZoom: 9, def: false, color: '#6e7781', shape: 'heli',   r: 5   },
+  { key: 'balloonport', group: 'ap',  label: 'Balloon',          minZoom: 8, def: false, color: '#9a7b3a', shape: 'circle', r: 2.5 },
+  { key: 'closed',      group: 'ap',  label: 'Closed',           minZoom: 9, def: false, color: '#a0a7ae', shape: 'cross',  r: 3   },
   { key: 'runways',     group: 'rw',  label: 'Runways',          minZoom: 8, def: true,  color: '#3d4450', shape: 'line'              },
-  { key: 'vor',         title: 'VOR / VOR-DME / VORTAC',         group: 'nav', label: 'VOR', minZoom: 5, def: true, color: '#0969da', shape: 'hex', r: 6 },
-  { key: 'dme',         group: 'nav', label: 'DME/TACAN',        minZoom: 7, def: true,  color: '#1a7f37', shape: 'square', r: 4.5 },
-  { key: 'ndb',         group: 'nav', label: 'NDB',              minZoom: 7, def: true,  color: '#9a6700', shape: 'ndb',    r: 5   },
+  { key: 'vor',         title: 'VOR / VOR-DME / VORTAC',         group: 'nav', label: 'VOR', minZoom: 7, def: true, color: '#56709a', shape: 'hex', r: 5.5 },
+  { key: 'dme',         group: 'nav', label: 'DME/TACAN',        minZoom: 8, def: true,  color: '#5a7d62', shape: 'square', r: 4   },
+  { key: 'ndb',         group: 'nav', label: 'NDB',              minZoom: 8, def: true,  color: '#8c7a52', shape: 'ndb',    r: 4.5 },
 ];
 // Airport type number (from the server) -> layer definition.
 const AERO_TYPE_ORDER = ['large', 'medium', 'small', 'seaplane', 'heliport', 'balloonport', 'closed'];
 const AERO_BY_KEY = Object.fromEntries(AERO_LAYERS.map(l => [l.key, l]));
 
 // Labels are drawn on the canvas next to each symbol, from these zooms up.
-const AERO_LABEL_ZOOM = { large: 5, medium: 7, small: 10, seaplane: 10, heliport: 12, balloonport: 11, closed: 12, nav: 8 };
+const AERO_LABEL_ZOOM = { large: 7, medium: 8, small: 10, seaplane: 10, heliport: 12, balloonport: 11, closed: 12, nav: 9 };
 const AERO_RUNWAY_LABEL_ZOOM = 12;
 
 const AERO_STORAGE_KEY = 'hfdl_aero_prefs';
@@ -173,24 +173,20 @@ const AeroMarker = L.CircleMarker.extend({
         break;
       case 'none':
         break;
-      default: // circle, ring, heli, ndb
+      default: // circle, airport, heli, ndb
         ctx.arc(p.x, p.y, s, 0, Math.PI * 2);
     }
     if (o.shape !== 'none') r._fillStroke(ctx, this);
 
     // Shape decorations.
     ctx.globalAlpha = 1;
-    if (o.shape === 'hex' && o.navType && o.navType !== 'VOR') {
-      // VOR-DME: square frame; VORTAC: heavier frame.
-      ctx.beginPath();
-      ctx.strokeStyle = o.color;
-      ctx.lineWidth = o.navType === 'VORTAC' ? 2 : 1;
-      ctx.rect(p.x - s - 1.5, p.y - s - 1.5, (s + 1.5) * 2, (s + 1.5) * 2);
-      ctx.stroke();
-    } else if (o.shape === 'hex') {
+    if (o.shape === 'hex') {
+      ctx.globalAlpha = o.opacity;
       ctx.beginPath(); ctx.fillStyle = o.color;
       ctx.arc(p.x, p.y, 1.2, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1;
     } else if (o.shape === 'ndb') {
+      ctx.globalAlpha = o.opacity * 0.8;
       ctx.fillStyle = o.color;
       for (let i = 0; i < 10; i++) {
         const a = Math.PI / 5 * i;
@@ -199,15 +195,18 @@ const AeroMarker = L.CircleMarker.extend({
         ctx.fill();
       }
       ctx.beginPath(); ctx.arc(p.x, p.y, 1.4, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1;
     } else if (o.shape === 'heli') {
       ctx.fillStyle = '#ffffff';
       ctx.font = `bold ${Math.round(s * 1.5)}px sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText('H', p.x, p.y + 0.5);
-    } else if (o.shape === 'ring') {
+    } else if (o.shape === 'airport') {
+      ctx.globalAlpha = o.opacity;
       ctx.beginPath(); ctx.fillStyle = o.color;
-      ctx.arc(p.x, p.y, s * 0.4, 0, Math.PI * 2); ctx.fill();
+      ctx.arc(p.x, p.y, s * 0.38, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1;
     }
 
     if (o.label) {
@@ -235,7 +234,7 @@ function aeroRenderControl() {
   const z = aero.map ? aero.map.getZoom() : 0;
   const swatch = (l) => {
     if (l.shape === 'line') return `<span class="aero-swatch aero-swatch--line" style="background:${l.color}"></span>`;
-    const cls = { hex: 'hex', square: 'square', ndb: 'ndb', ring: 'ring', heli: 'heli', cross: 'cross' }[l.shape] || 'circle';
+    const cls = { hex: 'hex', square: 'square', ndb: 'ndb', airport: 'airport', heli: 'heli', cross: 'cross' }[l.shape] || 'circle';
     return `<span class="aero-swatch aero-swatch--${cls}" style="--c:${l.color}"></span>`;
   };
   const row = (l) => {
@@ -445,7 +444,7 @@ function aeroLabelPlacer(z) {
 }
 
 // Minimum spacing between minor symbols, in pixels, by zoom (0 = draw all).
-const AERO_THIN_PX = (z) => (z >= 13 ? 0 : z >= 11 ? 8 : z >= 9 ? 12 : z >= 6 ? 16 : 14);
+const AERO_THIN_PX = (z) => (z >= 13 ? 0 : z >= 11 ? 8 : z >= 9 ? 12 : z >= 6 ? 18 : 24);
 
 // A bucketed set of pixel points for "is anything within r px?" questions.
 function aeroPointGrid(cell) {
@@ -475,7 +474,7 @@ function aeroPointGrid(cell) {
 function aeroAirportLabel(code, iata, name, z) {
   const synthetic = /-/.test(code);
   if (synthetic) return name || code;
-  const id = `${code}${iata && iata !== code ? ' ' + iata : ''}`;
+  const id = z >= 8 && iata && iata !== code ? `${code} ${iata}` : code;
   return z >= 10 && name ? `${id} · ${name}` : id;
 }
 
@@ -530,6 +529,8 @@ function aeroDraw(data, z) {
   // them. Only large airports, from zoom 6, are always drawn. The server
   // sends rows most important first, so first come wins.
   const grow = z >= 10 ? 1.4 : z >= 8 ? 1.2 : z >= 5 ? 1 : 0.75;
+  // Fainter when zoomed out, where they share the screen with the traffic.
+  const alpha = z < 6 ? 0.55 : z < 8 ? 0.8 : 1;
   const thinPx = AERO_THIN_PX(z);
   const occupied = aeroPointGrid(thinPx || 1);
   let thinned = false;
@@ -588,16 +589,18 @@ function aeroDraw(data, z) {
     const key = AERO_TYPE_ORDER[type] || 'small';
     const l = AERO_BY_KEY[key];
     const lab = apLabel[i];
-    const outlined = l.shape === 'cross' || l.shape === 'ring';
+    // Hollow, muted symbols: the aircraft are the bright things on this map.
+    const solid = l.shape === 'heli';
     const m = new AeroMarker([lat, lon], {
       renderer: aero.renderer,
       shape: l.shape,
       radius: l.r * grow,
-      color: outlined ? l.color : '#ffffff',
-      weight: outlined ? 2 : 1.5,
+      color: solid ? '#ffffff' : l.color,
+      opacity: alpha,
+      weight: l.shape === 'airport' ? 2 : 1.5,
       fill: l.shape !== 'cross',
-      fillColor: l.shape === 'ring' ? '#ffffff' : l.color,
-      fillOpacity: l.shape === 'ring' ? 0.7 : 1,
+      fillColor: solid ? l.color : '#ffffff',
+      fillOpacity: (solid ? 1 : 0.85) * alpha,
       label: lab ? lab.text : '',
       labelAlign: lab && lab.side === 'left' ? 'right' : 'left',
       labelColor: '#0d1117',
@@ -618,9 +621,10 @@ function aeroDraw(data, z) {
       navType: type,
       radius: l.r * Math.min(1, grow),
       color: l.color,
+      opacity: alpha,
       weight: 1.5,
       fillColor: '#ffffff',
-      fillOpacity: l.shape === 'ndb' ? 0.6 : 0.85,
+      fillOpacity: (l.shape === 'ndb' ? 0.6 : 0.85) * alpha,
       label: navLabel[i] ? navLabel[i].text : '',
       labelAlign: navLabel[i] && navLabel[i].side === 'left' ? 'right' : 'left',
       labelColor: l.color,

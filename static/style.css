@@ -744,6 +744,18 @@ td.empty {
   opacity: 0.25;
 }
 
+/* Aircraft silhouette (map.js AC_SVG), centred in the 36 px marker box */
+.ac-glyph {
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  width: 24px;
+  height: 24px;
+  line-height: 0;
+  filter: drop-shadow(0 0 2px rgba(0,0,0,0.6));
+}
+.ac-glyph svg { display: block; }
+
 .ac-marker--selected {
   color: #ffa657;
   filter: drop-shadow(0 0 6px rgba(255, 166, 87, 0.7));
@@ -3641,8 +3653,8 @@ td.empty {
   box-sizing: border-box;
 }
 
-.aero-swatch--circle { border-radius: 50%; background: var(--c); border: 1.5px solid #fff; transform: scale(0.85); }
-.aero-swatch--ring   { border-radius: 50%; background: #fff; border: 2px solid var(--c); transform: scale(0.85); }
+.aero-swatch--circle  { border-radius: 50%; background: #fff; border: 2px solid var(--c); transform: scale(0.75); }
+.aero-swatch--airport { border-radius: 50%; background: radial-gradient(circle, var(--c) 0 30%, #fff 34%); border: 2px solid var(--c); transform: scale(0.9); }
 .aero-swatch--heli   { border-radius: 50%; background: var(--c); border: 1px solid #fff; position: relative; }
 .aero-swatch--heli::after {
   content: "H"; position: absolute; inset: 0; color: #fff;
@@ -3652,7 +3664,7 @@ td.empty {
   linear-gradient(45deg, transparent 43%, var(--c) 43%, var(--c) 57%, transparent 57%),
   linear-gradient(-45deg, transparent 43%, var(--c) 43%, var(--c) 57%, transparent 57%); }
 .aero-swatch--square { background: #fff; border: 1.5px solid var(--c); transform: scale(0.8); }
-.aero-swatch--hex    { background: var(--c); clip-path: polygon(25% 5%, 75% 5%, 100% 50%, 75% 95%, 25% 95%, 0 50%); }
+.aero-swatch--hex    { background: var(--c); opacity: 0.85; clip-path: polygon(25% 5%, 75% 5%, 100% 50%, 75% 95%, 25% 95%, 0 50%); }
 .aero-swatch--ndb    { border-radius: 50%; background: #fff; border: 2px dotted var(--c); }
 .aero-swatch--line   { height: 4px; border-radius: 1px; }
 
