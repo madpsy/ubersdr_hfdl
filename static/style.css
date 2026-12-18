@@ -3574,10 +3574,27 @@ td.empty {
 
 /* ---- Aviation overlay (static/aero.js) ---- */
 
-.aero-ctrl {
-  max-height: calc(100vh - 220px);
+/* The top-right stack (Layers, Aviation, Bands) can grow taller than the
+   map: keep it above the bottom-right legend rather than under it, and let it
+   scroll so the lowest control is never out of reach. */
+.leaflet-top.leaflet-right {
+  z-index: 1001;
+  max-height: 100%;
   overflow-y: auto;
-  min-width: 196px;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  padding-bottom: 10px;
+  box-sizing: border-box;
+}
+
+.aero-ctrl {
+  min-width: 148px;
+}
+
+.aero-grid {
+  display: grid;
+  grid-template-columns: auto auto;
+  column-gap: 12px;
 }
 
 .aero-title {
@@ -3604,14 +3621,15 @@ td.empty {
 
 .aero-sub:first-child { margin-top: 0; }
 
-.aero-row--gated > span:not(.aero-swatch):not(.aero-zoomhint) { color: var(--muted); }
+.aero-row--gated > span:not(.aero-swatch) { color: var(--muted); opacity: 0.7; }
+.aero-row--gated .aero-swatch { opacity: 0.45; }
 
-.aero-zoomhint {
-  margin-left: auto;
-  font-size: 10px;
+.aero-swatch--text {
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 12px;
+  text-align: center;
   color: var(--muted);
-  font-style: italic;
-  padding-left: 6px;
 }
 
 .aero-swatch {
@@ -3642,7 +3660,7 @@ td.empty {
   font-size: 11px;
   color: var(--yellow);
   margin-top: 6px;
-  max-width: 200px;
+  max-width: 220px;
 }
 
 .aero-credit {

@@ -15,16 +15,16 @@
 // The dense layers need it: there are 43,000 small airfields and 23,000
 // heliports in the world.
 const AERO_LAYERS = [
-  { key: 'large',       group: 'ap',  label: 'Large airports',   minZoom: 0, def: true,  color: '#1f6feb', shape: 'circle', r: 6   },
-  { key: 'medium',      group: 'ap',  label: 'Medium airports',  minZoom: 4, def: true,  color: '#8957e5', shape: 'circle', r: 4.5 },
-  { key: 'small',       group: 'ap',  label: 'Small airfields',  minZoom: 7, def: true,  color: '#bf3989', shape: 'circle', r: 3   },
-  { key: 'seaplane',    group: 'ap',  label: 'Seaplane bases',   minZoom: 7, def: true,  color: '#0598bc', shape: 'ring',   r: 4   },
+  { key: 'large',       group: 'ap',  label: 'Large',            minZoom: 0, def: true,  color: '#1f6feb', shape: 'circle', r: 6   },
+  { key: 'medium',      group: 'ap',  label: 'Medium',           minZoom: 4, def: true,  color: '#8957e5', shape: 'circle', r: 4.5 },
+  { key: 'small',       group: 'ap',  label: 'Small',            minZoom: 7, def: true,  color: '#bf3989', shape: 'circle', r: 3   },
+  { key: 'seaplane',    group: 'ap',  label: 'Seaplane',         minZoom: 7, def: true,  color: '#0598bc', shape: 'ring',   r: 4   },
   { key: 'heliport',    group: 'ap',  label: 'Heliports',        minZoom: 9, def: false, color: '#57606a', shape: 'heli',   r: 5   },
-  { key: 'balloonport', group: 'ap',  label: 'Balloon ports',    minZoom: 8, def: false, color: '#bf8700', shape: 'circle', r: 3   },
-  { key: 'closed',      group: 'ap',  label: 'Closed airfields', minZoom: 9, def: false, color: '#8c959f', shape: 'cross',  r: 3.5 },
+  { key: 'balloonport', group: 'ap',  label: 'Balloon',          minZoom: 8, def: false, color: '#bf8700', shape: 'circle', r: 3   },
+  { key: 'closed',      group: 'ap',  label: 'Closed',           minZoom: 9, def: false, color: '#8c959f', shape: 'cross',  r: 3.5 },
   { key: 'runways',     group: 'rw',  label: 'Runways',          minZoom: 8, def: true,  color: '#3d4450', shape: 'line'              },
-  { key: 'vor',         group: 'nav', label: 'VOR / VOR-DME / VORTAC', minZoom: 5, def: true, color: '#0969da', shape: 'hex', r: 6 },
-  { key: 'dme',         group: 'nav', label: 'DME / TACAN',      minZoom: 7, def: true,  color: '#1a7f37', shape: 'square', r: 4.5 },
+  { key: 'vor',         title: 'VOR / VOR-DME / VORTAC',         group: 'nav', label: 'VOR', minZoom: 5, def: true, color: '#0969da', shape: 'hex', r: 6 },
+  { key: 'dme',         group: 'nav', label: 'DME/TACAN',        minZoom: 7, def: true,  color: '#1a7f37', shape: 'square', r: 4.5 },
   { key: 'ndb',         group: 'nav', label: 'NDB',              minZoom: 7, def: true,  color: '#9a6700', shape: 'ndb',    r: 5   },
 ];
 // Airport type number (from the server) -> layer definition.
@@ -240,16 +240,14 @@ function aeroRenderControl() {
   };
   const row = (l) => {
     const gated = z < l.minZoom;
-    return `<label class="map-layer-ctrl__row aero-row${gated ? ' aero-row--gated' : ''}" ` +
-      `title="${gated ? `Shown from zoom ${l.minZoom} (now ${z})` : ''}">` +
+    const tip = `${l.title || l.label}${gated ? ` — shown from zoom ${l.minZoom} (now ${z})` : ''}`;
+    return `<label class="map-layer-ctrl__row aero-row${gated ? ' aero-row--gated' : ''}" title="${aeroEsc(tip)}">` +
       `<input type="checkbox" data-aero="${l.key}" ${aero.on[l.key] ? 'checked' : ''}>` +
-      swatch(l) + `<span>${aeroEsc(l.label)}</span>` +
-      (gated ? `<span class="aero-zoomhint">zoom in</span>` : '') +
-      `</label>`;
+      swatch(l) + `<span>${aeroEsc(l.label)}</span></label>`;
   };
-  const optRow = (id, label, checked) =>
-    `<label class="map-layer-ctrl__row aero-row"><input type="checkbox" data-aero-opt="${id}" ${checked ? 'checked' : ''}>` +
-    `<span class="aero-swatch"></span><span>${label}</span></label>`;
+  const optRow = (id, label, checked, title) =>
+    `<label class="map-layer-ctrl__row aero-row" title="${aeroEsc(title)}"><input type="checkbox" data-aero-opt="${id}" ${checked ? 'checked' : ''}>` +
+    `<span class="aero-swatch aero-swatch--text">Aa</span><span>${label}</span></label>`;
 
   let body = '';
   if (aero.status && !aero.status.loaded) {
@@ -257,11 +255,15 @@ function aeroRenderControl() {
   } else {
     body =
       `<div class="aero-sub">Airfields</div>` +
-      AERO_LAYERS.filter(l => l.group !== 'nav').map(row).join('') +
-      optRow('apLabels', 'Airport labels', aero.apLabels) +
+      `<div class="aero-grid">` +
+        AERO_LAYERS.filter(l => l.group !== 'nav').map(row).join('') +
+        optRow('apLabels', 'Labels', aero.apLabels, 'Airport labels') +
+      `</div>` +
       `<div class="aero-sub">Navaids</div>` +
-      AERO_LAYERS.filter(l => l.group === 'nav').map(row).join('') +
-      optRow('navLabels', 'Navaid labels', aero.navLabels) +
+      `<div class="aero-grid">` +
+        AERO_LAYERS.filter(l => l.group === 'nav').map(row).join('') +
+        optRow('navLabels', 'Labels', aero.navLabels, 'Navaid labels') +
+      `</div>` +
       `<div class="aero-note aero-trunc" ${aero.truncated || aero.thinned ? '' : 'hidden'}>Thinned to fit — zoom in for more</div>` +
       `<div class="aero-credit">Data: <a href="https://ourairports.com/data/" target="_blank" rel="noopener">OurAirports</a></div>`;
   }
