@@ -1684,6 +1684,140 @@ function placeReceiverMarker(info) {
   updateArcLayer();
 }
 
+// ---- Flight route (origin → aircraft → destination) ------------------------
+// The enrichment lookup gives the selected aircraft's scheduled origin and
+// destination by code; the aviation data gives their positions. Two dashed
+// great circles are drawn: origin → aircraft (faint) and aircraft →
+// destination. The route comes from the callsign's schedule, not from this
+// flight, so it is checked against where the aircraft actually is.
+
+let routeLayer = null; // L.layerGroup of the route lines and airport markers
+let routeSig   = null; // what routeLayer shows, to skip identical redraws
+
+// A route is drawn grey and marked unverified when flying via the aircraft's
+// position is this much longer than the direct origin → destination route.
+const ROUTE_DETOUR_MAX = 0.15;
+const ROUTE_GREY = '#c9d1d9';
+
+const _routeAirportCache = new Map(); // "ICAO|IATA" → Promise<airport | null>
+
+function gcDistanceKm(lat1, lon1, lat2, lon2) {
+  const φ1 = lat1 * DEG, φ2 = lat2 * DEG;
+  const dφ = (lat2 - lat1) * DEG, dλ = (lon2 - lon1) * DEG;
+  const a  = Math.sin(dφ / 2) ** 2 + Math.cos(φ1) * Math.cos(φ2) * Math.sin(dλ / 2) ** 2;
+  return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+/**
+ * Resolve a route airport ({icao, iata, ...} from the enrichment) to its entry
+ * in the aviation data, with lat/lon. Tries the ICAO code, then the IATA code.
+ * Resolves to null if neither is known; failures other than "not found" (such
+ * as the data still loading) are not cached, so the next refresh retries.
+ */
+function lookupRouteAirport(ap) {
+  const codes = ap ? [ap.icao, ap.iata].filter(Boolean) : [];
+  if (!codes.length) return Promise.resolve(null);
+  const cacheKey = codes.join('|');
+  if (!_routeAirportCache.has(cacheKey)) {
+    const p = (async () => {
+      for (const code of codes) {
+        const r = await fetch(BASE_PATH + '/aero/airport?id=' + encodeURIComponent(code));
+        if (r.ok) {
+          const a = await r.json();
+          if (Number.isFinite(a.lat) && Number.isFinite(a.lon)) return a;
+        } else if (r.status !== 404) {
+          throw new Error('HTTP ' + r.status);
+        }
+      }
+      return null;
+    })();
+    p.catch(() => _routeAirportCache.delete(cacheKey));
+    _routeAirportCache.set(cacheKey, p);
+  }
+  return _routeAirportCache.get(cacheKey).catch(() => null);
+}
+
+function clearRoute() {
+  if (routeLayer) { routeLayer.remove(); routeLayer = null; }
+  routeSig = null;
+}
+
+function routeLine(a, b, style) {
+  return L.polyline(greatCirclePoints(a[0], a[1], b[0], b[1], 64),
+    Object.assign({ weight: 2, interactive: false }, style));
+}
+
+function routeAirportMarker(ap, colour) {
+  const m = L.circleMarker([ap.lat, ap.lon], {
+    radius: 5, color: colour, weight: 2, fillColor: '#0d1117', fillOpacity: 1,
+  });
+  m.bindTooltip(esc(ap.iata || ap.icao || ap.ident), {
+    permanent: true, direction: 'right', offset: [6, 0], className: 'aero-tip route-ap-tip',
+  });
+  m.on('click', (e) => {
+    L.DomEvent.stopPropagation(e);
+    if (typeof aeroOpenAirport === 'function' && typeof aero !== 'undefined' && aero.map) {
+      aeroOpenAirport(ap.ident, [ap.lat, ap.lon]);
+    }
+  });
+  return m;
+}
+
+/**
+ * Draw the route for the selected aircraft `key`, given its resolved origin
+ * and destination airports (either may be null). Returns
+ * { checked, verified, togoKm } for the side panel, or null if nothing was
+ * drawn.
+ */
+function drawRoute(key, org, dst) {
+  if (!hfdlMap || selectedKey !== key || (!org && !dst)) { clearRoute(); return null; }
+  const ac = aircraftData[key];
+  const pos = ac && Number.isFinite(ac.lat) && Number.isFinite(ac.lon) && (ac.lat || ac.lon)
+    ? [ac.lat, ac.lon] : null;
+
+  let verified = true;
+  if (pos && org && dst) {
+    const direct = gcDistanceKm(org.lat, org.lon, dst.lat, dst.lon);
+    if (direct > 50) {
+      const via = gcDistanceKm(org.lat, org.lon, pos[0], pos[1]) +
+                  gcDistanceKm(pos[0], pos[1], dst.lat, dst.lon);
+      verified = (via - direct) / direct <= ROUTE_DETOUR_MAX;
+    }
+  }
+  const togoKm = pos && dst ? gcDistanceKm(pos[0], pos[1], dst.lat, dst.lon) : null;
+  const colour = verified ? (ac ? acColorFor(ac) : '#58a6ff') : ROUTE_GREY;
+
+  const sig = [key, org && org.ident, dst && dst.ident,
+               pos ? pos[0].toFixed(3) + ',' + pos[1].toFixed(3) : '', colour].join('|');
+  if (sig !== routeSig) {
+    clearRoute();
+    const layers = [];
+    const o = org && [org.lat, org.lon], d = dst && [dst.lat, dst.lon];
+    if (pos) {
+      if (o) layers.push(routeLine(o, pos, { color: colour, opacity: 0.65, dashArray: '2 6' }));
+      if (d) layers.push(routeLine(pos, d, { color: colour, opacity: 0.9,  dashArray: '8 6' }));
+    } else if (o && d) {
+      layers.push(routeLine(o, d, { color: colour, opacity: 0.7, dashArray: '8 6' }));
+    }
+    if (org) layers.push(routeAirportMarker(org, colour));
+    if (dst && !(org && dst.ident === org.ident)) layers.push(routeAirportMarker(dst, colour));
+    routeLayer = L.layerGroup(layers).addTo(hfdlMap);
+    routeSig = sig;
+  }
+  // checked: there was enough to test the route against the position.
+  return { checked: !!(pos && org && dst), verified, togoKm };
+}
+
+/** Resolve the enrichment's route airports and draw the route for `key`. */
+function updateRoute(key, data) {
+  if (!data || (!data.origin && !data.destination)) {
+    if (selectedKey === key) clearRoute();
+    return Promise.resolve(null);
+  }
+  return Promise.all([lookupRouteAirport(data.origin), lookupRouteAirport(data.destination)])
+    .then(([org, dst]) => (selectedKey === key ? drawRoute(key, org, dst) : null));
+}
+
 // ---- Aircraft detail side panel -------------------------------------------
 
 // In-memory caches keyed by ICAO hex — mirrors the Go-side LRU so the browser
@@ -1726,6 +1860,13 @@ function openAircraftPanel(ac) {
       dd.classList.add('ac-panel--hidden');
       if (dt) dt.classList.add('ac-panel--hidden');
     }
+  }
+
+  // Enrichment fields (route included) left over from a previous aircraft.
+  function clearRouteFields() {
+    for (const id of ['ac-panel-iata-flight', 'ac-panel-airline-iata', 'ac-panel-manufacturer',
+                      'ac-panel-icao-type', 'ac-panel-country', 'ac-panel-origin',
+                      'ac-panel-dest', 'ac-panel-route']) setField(id, '');
   }
 
   setField('ac-panel-icao',    ac.icao   || '');
@@ -1801,6 +1942,7 @@ function openAircraftPanel(ac) {
   if (!_hexIcao) {
     // No ICAO hex available — hide skeleton, nothing to fetch
     if (skeleton) skeleton.hidden = true;
+    clearRouteFields();
     return;
   }
 
@@ -1841,7 +1983,7 @@ function openAircraftPanel(ac) {
   // Apply enrichment result
   acPromise.then(data => {
     if (!panel.classList.contains('ac-panel--open')) return;
-    if (!data) return;
+    if (!data) { clearRouteFields(); return; }
     const operator = data.operator || '';
     const type     = data.type     || '';
     if (operator || type) {
@@ -1862,6 +2004,22 @@ function openAircraftPanel(ac) {
     setField('ac-panel-country',      data.country       || '');
     setField('ac-panel-origin',       fmtAirport(data.origin));
     setField('ac-panel-dest',         fmtAirport(data.destination));
+
+    const key = ac.key;
+    updateRoute(key, data).then(info => {
+      if (selectedKey !== key || !panel.classList.contains('ac-panel--open')) return;
+      let text = '', tip = '';
+      if (info && info.checked && !info.verified) {
+        text = 'Off route, may be stale';
+        tip = "The aircraft is well away from the scheduled origin–destination route: the " +
+              "route comes from the callsign's usual schedule and may not be this flight's.";
+      } else if (info && info.togoKm != null) {
+        text = fmtKm(info.togoKm) + ' to go';
+        tip = 'Great-circle distance to the destination';
+      }
+      setField('ac-panel-route', text);
+      document.getElementById('ac-panel-route').title = tip;
+    });
   });
 
   // Apply photo result
@@ -2220,7 +2378,8 @@ function selectAircraft(key, fitBounds = false) {
     if (ac) marker.setIcon(makePlaneIcon(ac, k === key));
   }
 
-  // Remove old track and dots
+  // Remove old track, dots and route
+  if (routeSig && !routeSig.startsWith(key + '|')) clearRoute();
   if (trackPolyline) {
     trackPolyline.remove();
     trackPolyline = null;
@@ -2311,6 +2470,7 @@ function deselectAircraft() {
   selectedKey = null;
   selectedGS  = null;
 
+  clearRoute();
   if (trackPolyline) {
     trackPolyline.remove();
     trackPolyline = null;
@@ -2342,6 +2502,7 @@ function selectGS(gsId) {
     selectedKey = null;
     if (trackPolyline) { trackPolyline.remove(); trackPolyline = null; }
     if (trackDotLayer) { trackDotLayer.remove(); trackDotLayer = null; }
+    clearRoute();
   }
   selectedGS = gsId;
 
