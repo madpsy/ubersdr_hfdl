@@ -232,6 +232,7 @@ func (c *client) wsURL() string {
 	if c.minMargin > 0 {
 		q.Set("min_margin", fmt.Sprintf("%d", c.minMargin))
 	}
+	q.Set("packet_ms", fmt.Sprintf("%d", pcmv4.PacketMs))
 	q.Set("user_session_id", c.sessionID)
 	if c.password != "" {
 		q.Set("password", c.password)
@@ -360,7 +361,12 @@ func (c *client) runOnce() (reconnect bool) {
 				continue
 			}
 			if firstPacket {
-				fmt.Fprintf(os.Stderr, "receiving IQ: %d Hz, %d channel(s)\n", rate, ch)
+				// The packet length says whether the server honoured packet_ms.
+				ms := 0.0
+				if rate > 0 && ch > 0 {
+					ms = 1000 * float64(len(pcm)/(2*ch)) / float64(rate)
+				}
+				fmt.Fprintf(os.Stderr, "receiving IQ: %d Hz, %d channel(s), packets of %.2f ms\n", rate, ch, ms)
 				firstPacket = false
 			}
 			// Write raw CS16 to stdout

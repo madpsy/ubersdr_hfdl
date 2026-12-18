@@ -459,6 +459,18 @@ Nothing dumphfdl sees changes: the same CS16 samples arrive at the same rate.
 Needs UberSDR 0.1.64 or later; an older server ignores `min_margin` and sends the
 lossless stream, so it still works, it just costs more bandwidth.
 
+### 60 ms packets
+
+Both the IQ client and the SELCAL channels ask the receiver for 60 ms packets
+(`packet_ms=60`): it puts radiod's blocks together, three 20 ms audio blocks or
+dozens of short IQ ones a message, so a stream is 16.7 messages a second instead
+of 50 or several hundred. That took the receiver about a third less CPU an IQ
+stream, for 40 ms more delay, which neither dumphfdl nor the SELCAL detector
+minds. Every packet carries its own sample count, so nothing after depends on
+the length; `ubersdr_iq` logs the first packet's (`packets of 60.00 ms`). A
+server without `packet_ms` (UberSDR 0.1.70 and earlier) ignores it and sends
+its blocks as before.
+
 ### IQ modes
 
 | Mode | Sample rate | Bandwidth |
@@ -778,7 +790,7 @@ For the gate to react quickly enough, the receiver's signal level travels **with
 the audio** rather than only on the two-second status stream: each relay frame is
 a two-byte little-endian signed header carrying the level in hundredths of a dB,
 followed by the u-law samples.  That is under 1% overhead and lets the gate
-respond within one packet (~20 ms); gating on the status feed instead would clip
+respond within one packet (60 ms, or 20 from a server without `packet_ms`); gating on the status feed instead would clip
 the opening of every transmission.  A sentinel marks packets for which the
 receiver supplied no measurement, and the gate fails **open** on those rather
 than muting silently.

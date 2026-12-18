@@ -299,7 +299,8 @@ func linearToULaw(sample int16) byte {
 // followed by one µ-law byte per sample.
 //
 // The level travels with the audio rather than only on the two-second status
-// stream so that a listener-side squelch can react within a packet (~20 ms).
+// stream so that a listener-side squelch can react within a packet (60 ms, or
+// 20 from a server without packet_ms).
 // Gating on a status feed that slow would clip the opening of every
 // transmission.  Two bytes per packet is under 1% overhead.
 const (
@@ -499,8 +500,9 @@ type snrSample struct {
 }
 
 // selcalSNRHistory is how many packets of signal history to retain.  Audio
-// arrives in ~20 ms packets, so this covers roughly ten seconds — comfortably
-// longer than the ~2.2 s burst plus the detector's reporting lag.
+// arrives in 60 ms packets (20 ms from a server without packet_ms), so this
+// covers 30 s, or 10 s at the least — comfortably longer than the ~2.2 s burst
+// plus the detector's reporting lag.
 const selcalSNRHistory = 512
 
 // pushSNR records one packet's measurement.
@@ -658,6 +660,8 @@ func (c *selcalChannel) wsURL(sessionID string) string {
 	q.Set("version", fmt.Sprintf("%d", pcmv4.ProtocolVersion))
 	q.Set("bandwidthLow", fmt.Sprintf("%d", selcalBandwidthLow))
 	q.Set("bandwidthHigh", fmt.Sprintf("%d", selcalBandwidthHigh))
+	// 60 ms packets rather than 20: see pcmv4.PacketMs.
+	q.Set("packet_ms", fmt.Sprintf("%d", pcmv4.PacketMs))
 	q.Set("user_session_id", sessionID)
 	if c.password != "" {
 		q.Set("password", c.password)

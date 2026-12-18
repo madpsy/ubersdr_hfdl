@@ -540,6 +540,7 @@ func TestChannelWSURL(t *testing.T) {
 		"version":       "4", // predictive codec, and the signal-quality fields
 		"bandwidthLow":  "50",
 		"bandwidthHigh": "2700", // passband contains every SELCAL tone (312.6–1557.8 Hz)
+		"packet_ms":     "60",   // three blocks a message rather than one
 	}
 	for k, v := range want {
 		if got := q.Get(k); got != v {

@@ -250,3 +250,15 @@ func PCMv4IsHeader(pkt []byte) bool {
 // the request to 1-3 and answer with version 1 without saying so; the receive
 // loop recognises what comes back and reports it.
 const ProtocolVersion = 4
+
+// PacketMs is the packet length both clients ask for, in ms, as packet_ms.
+//
+// The server sends each of radiod's blocks as a message of its own unless asked
+// to put this many ms of them together: for IQ (under 2 ms a block at iq192)
+// hundreds of messages a second become 16.7, and for USB audio 50 become 16.7,
+// which took the server a third less CPU an iq48 stream. It costs 40 ms more
+// delay, which neither dumphfdl nor the SELCAL detector minds. The packet
+// header carries its own sample count, so nothing here depends on the length,
+// and a server without packet_ms (UberSDR 0.1.70 and earlier) ignores it and
+// sends blocks as before. Only version 4 batches.
+const PacketMs = 60
