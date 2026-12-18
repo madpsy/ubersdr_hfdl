@@ -162,6 +162,9 @@ cd ubersdr_iq
 # Install to a custom directory
 INSTALL_DIR=~/.local/bin ./build.sh install
 
+# Re-download the aviation map data now
+./build.sh aero
+
 # Remove built binaries
 ./build.sh clean
 ```
@@ -171,7 +174,30 @@ Or build manually with `go`:
 ```bash
 go build -o ubersdr_iq .
 go build -o hfdl_launcher ./cmd/hfdl_launcher/
+go run ./cmd/aerodata -out static/aero     # aviation map data
 ```
+
+### Aviation map data
+
+The map's **✈ Aviation** panel can overlay airports (large, medium, small, seaplane bases,
+heliports, balloon ports, closed fields), runways drawn from their threshold
+coordinates, and navaids (VOR/VOR-DME/VORTAC, DME/TACAN, NDB). Each layer has its own
+checkbox. Click a symbol for its details: codes, location, elevation, runways with
+surface, heading and displaced thresholds, published radio frequencies, associated
+navaids and links. The map search box also finds airports by ICAO, IATA or local code
+or by name, and navaids by ident.
+
+The data comes from [OurAirports](https://ourairports.com/data/) (public domain). It is
+downloaded **at build time**, never while the launcher runs:
+
+- `./build.sh` writes `static/aero/aero.gob.gz` (about 6 MB) and refreshes it when it is
+  more than 7 days old (`AERO_MAX_AGE_DAYS`). `AERO_SKIP=1` leaves it alone.
+- The Docker image builds it in its own stage, which runs again whenever the upstream
+  files change.
+
+The launcher loads the file in the background at startup (about 0.2 s) and sends the
+browser only what is in view. Dense layers start at a minimum zoom. Where symbols would
+crowd, the less important ones are left out until you zoom in.
 
 ---
 

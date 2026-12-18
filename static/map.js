@@ -1930,6 +1930,8 @@ function initMap() {
   // Refresh propagation paths every 30 s when the layer is visible
   setInterval(() => { if (showPropagationLayer) updatePropagationLayer(); }, 30_000);
   initLayerControl();
+  // Aviation overlay (airports, runways, navaids) — static/aero.js
+  if (typeof initAeroLayers === 'function') initAeroLayers(hfdlMap);
   initMapSearch();
   initAircraftPanel();
 

@@ -59,7 +59,31 @@ RUN git clone --depth 1 --branch "${DUMPHFDL_VERSION}" \
     cmake --install /tmp/dumphfdl-build
 
 # ---------------------------------------------------------------------------
-# Stage 3: build ubersdr_iq and hfdl_launcher
+# Stage 3: aviation map data (airports, runways, frequencies, navaids)
+# ---------------------------------------------------------------------------
+# OurAirports (public domain), compiled at build time so the running launcher
+# never downloads it. ADD re-checks the URLs on every build, so this stage is
+# rebuilt exactly when the upstream data changes. Built once on the build
+# platform: the output is architecture-independent.
+FROM --platform=$BUILDPLATFORM golang:1.22-bookworm AS aero-builder
+
+WORKDIR /src
+COPY go.mod go.sum ./
+COPY internal/aero/ internal/aero/
+COPY cmd/aerodata/ cmd/aerodata/
+
+ARG OURAIRPORTS_URL=https://davidmegginson.github.io/ourairports-data
+ADD ${OURAIRPORTS_URL}/airports.csv \
+    ${OURAIRPORTS_URL}/runways.csv \
+    ${OURAIRPORTS_URL}/airport-frequencies.csv \
+    ${OURAIRPORTS_URL}/navaids.csv \
+    ${OURAIRPORTS_URL}/countries.csv \
+    ${OURAIRPORTS_URL}/regions.csv \
+    /csv/
+RUN go run ./cmd/aerodata -src /csv -out /out/aero
+
+# ---------------------------------------------------------------------------
+# Stage 4: build ubersdr_iq and hfdl_launcher
 # ---------------------------------------------------------------------------
 FROM golang:1.22-bookworm AS go-builder
 
@@ -72,7 +96,7 @@ RUN go build -o /out/ubersdr_iq . && \
     go build -o /out/hfdl_launcher ./cmd/hfdl_launcher/
 
 # ---------------------------------------------------------------------------
-# Stage 4: runtime image
+# Stage 5: runtime image
 # ---------------------------------------------------------------------------
 FROM ubuntu:24.04
 
@@ -109,6 +133,9 @@ COPY --from=go-builder /out/hfdl_launcher /usr/local/bin/hfdl_launcher
 
 # Copy static web files for the statistics dashboard
 COPY static/ /usr/local/share/hfdl_launcher/static/
+
+# Aviation map data compiled in the aero-builder stage
+COPY --from=aero-builder /out/aero/ /usr/local/share/hfdl_launcher/static/aero/
 
 # Copy entrypoint script (translates env vars to hfdl_launcher flags)
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh
