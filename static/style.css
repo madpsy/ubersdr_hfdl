@@ -3606,6 +3606,7 @@ td.empty {
 .aero-grid {
   display: grid;
   grid-template-columns: auto auto;
+  justify-content: start;
   column-gap: 12px;
 }
 
@@ -3672,7 +3673,9 @@ td.empty {
   font-size: 11px;
   color: var(--yellow);
   margin-top: 6px;
-  max-width: 220px;
+  /* Wrap within the width the grids set; never widen the panel. */
+  width: 0;
+  min-width: 100%;
 }
 
 .aero-credit {
