@@ -16,7 +16,6 @@
 # Environment variables (build):
 #   IMAGE              Docker image name/tag        (default: madpsy/ubersdr_hfdl:latest)
 #   PLATFORM           Docker --platform flag       (default: linux/amd64)
-#   DUMPHFDL_VERSION   dumphfdl git branch/tag      (default: master)
 #   LIBACARS_VERSION   libacars release version     (default: 2.2.1)
 
 set -euo pipefail
@@ -25,7 +24,6 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 IMAGE="${IMAGE:-madpsy/ubersdr_hfdl:latest}"
 PLATFORM="${PLATFORM:-linux/amd64}"
-DUMPHFDL_VERSION="${DUMPHFDL_VERSION:-master}"
 LIBACARS_VERSION="${LIBACARS_VERSION:-2.2.1}"
 
 # Name of the buildx builder used for multi-arch builds
@@ -73,7 +71,6 @@ build() {
     docker buildx build \
         --platform "$PLATFORM" \
         --tag "$IMAGE" \
-        --build-arg "DUMPHFDL_VERSION=${DUMPHFDL_VERSION}" \
         --build-arg "LIBACARS_VERSION=${LIBACARS_VERSION}" \
         --load \
         "$TMPCTX"
@@ -94,7 +91,6 @@ push() {
     docker buildx build \
         --platform linux/amd64,linux/arm64 \
         --tag "$IMAGE" \
-        --build-arg "DUMPHFDL_VERSION=${DUMPHFDL_VERSION}" \
         --build-arg "LIBACARS_VERSION=${LIBACARS_VERSION}" \
         --push \
         "$TMPCTX"

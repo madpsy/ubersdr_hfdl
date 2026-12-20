@@ -1,2 +1,6 @@
 # Compiled at image build time by the aero-builder stage
 static/aero/
+
+# dumphfdl build output and the config.h cmake generates in its source tree
+dumphfdl/build/
+dumphfdl/src/config.h

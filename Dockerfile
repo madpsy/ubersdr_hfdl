@@ -49,10 +49,11 @@ COPY --from=libacars-builder /usr/local/include /usr/local/include
 COPY --from=libacars-builder /usr/local/lib     /usr/local/lib
 RUN ldconfig
 
-ARG DUMPHFDL_VERSION=master
-RUN git clone --depth 1 --branch "${DUMPHFDL_VERSION}" \
-        https://github.com/szpajder/dumphfdl.git /tmp/dumphfdl && \
-    cmake -S /tmp/dumphfdl -B /tmp/dumphfdl-build \
+# dumphfdl is built from dumphfdl/, our copy of upstream
+# https://github.com/szpajder/dumphfdl v1.7.0 with a modified demodulator.
+# Copied on its own so this stage rebuilds only when the decoder changes.
+COPY dumphfdl/ /tmp/dumphfdl/
+RUN cmake -S /tmp/dumphfdl -B /tmp/dumphfdl-build \
           -DCMAKE_BUILD_TYPE=Release \
           -DCMAKE_INSTALL_PREFIX=/usr/local && \
     cmake --build /tmp/dumphfdl-build --parallel "$(nproc)" && \

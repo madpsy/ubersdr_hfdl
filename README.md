@@ -210,7 +210,32 @@ source inside the image — no host binaries required:
 |-----------|--------|
 | `ubersdr_iq`, `hfdl_launcher` | Go source in this repo |
 | `libacars` | GitHub release tarball (`szpajder/libacars`) |
-| `dumphfdl` | GitHub (`szpajder/dumphfdl`, `master` branch) |
+| `dumphfdl` | `dumphfdl/` in this repo: `szpajder/dumphfdl` v1.7.0 with a modified demodulator (see below) |
+
+### Modified dumphfdl
+
+`dumphfdl/` is upstream dumphfdl v1.7.0 (a git subtree) with changes to the
+demodulator in `src/hfdl.c` that decode more frames from the same signal:
+
+- Retuned loops: an 11-tap equaliser, slower AGC, a gentler phase loop
+  integrator, and frequency pulled towards zero while searching.
+- After a burst is received, its data is re-equalised with least-squares taps
+  solved from the training sequences around each data segment.
+- Soft bits come from distances to the constellation points.
+- The M1 (frame type) sequence is accepted at a lower correlation.
+- Each channel keeps its last ~6 s of samples. A burst that fails its CRC, or
+  is detected but lost before demodulation, is run again from those samples
+  with up to four other sets of settings (the first being upstream's), and the
+  best frame is kept. This costs CPU only for failed bursts.
+
+On a one-hour recording of the busiest HFDL frequency this decoded 594 frames
+and 724 LPDUs, against upstream's 519 and 621, for about 7% more CPU.
+
+To merge a newer upstream release:
+
+```bash
+git subtree pull --prefix=dumphfdl https://github.com/szpajder/dumphfdl.git <tag> --squash
+```
 
 ### Prerequisites
 
@@ -229,9 +254,6 @@ IMAGE=myregistry/hfdl_launcher:1.0 ./docker.sh build
 
 # Build and push to a registry
 IMAGE=myregistry/hfdl_launcher:1.0 ./docker.sh push
-
-# Pin to a specific dumphfdl tag
-DUMPHFDL_VERSION=v1.4.0 ./docker.sh build
 
 # Pin to a specific libacars version
 LIBACARS_VERSION=2.2.0 ./docker.sh build
