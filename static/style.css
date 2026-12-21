@@ -3596,6 +3596,12 @@ td.empty {
   overflow-x: hidden;
   scrollbar-width: thin;
   padding-bottom: 10px;
+  /* Safari and Firefox size this shrink-to-fit box without counting the
+     scrollbar, so when it shows the right-floated controls overflow to the
+     left and overflow-x clips the widest one's border and padding. A
+     transparent left gutter (the container ignores pointer events) takes
+     that overflow instead. */
+  padding-left: 16px;
   box-sizing: border-box;
 }
 
